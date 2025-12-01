@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AJ's | ULTRAMODERN DETAILING</title>
+
+    <!-- FONTS: 'Anton' (Impact), 'Rajdhani' (Technical), 'Manrope' (Body) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anton&family=Manrope:wght@200;400&family=Rajdhani:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- STACK -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react@18/umd/react.development.js"
+    ></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+    ></script>
+    <script src="https://unpkg.com/framer-motion/dist/framer-motion.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              impact: ['"Anton"', "sans-serif"],
+              tech: ['"Rajdhani"', "sans-serif"],
+              body: ['"Manrope"', "sans-serif"],
+            },
+            colors: {
+              void: "#050505",
+              graphite: "#111111",
+              signal: "#FF002E" /* Aggressive Neon Red */,
+              concrete: "#888888",
+            },
+            backgroundImage: {
+              noise: "url('https://grainy-gradients.vercel.app/noise.svg')",
+            },
+          },
+        },
+      };
+    </script>
+
+    <style>
+      body {
+        background-color: #050505;
+        color: #ffffff;
+        cursor: none;
+        overflow-x: hidden;
+      }
+
+      /* Noise Texture */
+      .noise-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        pointer-events: none;
+        opacity: 0.06;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+      }
+
+      ::-webkit-scrollbar {
+        width: 0px;
+      }
+
+      .stroke-text {
+        -webkit-text-stroke: 1px rgba(255, 255, 255, 0.3);
+        color: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect, useRef } = React;
+      const {
+        motion,
+        useScroll,
+        useTransform,
+        useSpring,
+        useVelocity,
+        useMotionValue,
+        AnimatePresence,
+      } = window.Motion;
+
+      // --- ASSETS ---
+      const HERO_IMG =
+        "https://images.unsplash.com/photo-1603584173870-7b299f5849c6?q=80&w=2070&auto=format&fit=crop"; // Dark Lamborghini styling
+
+      // --- COMPONENTS ---
+
+      const CustomCursor = () => {
+        const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+        const [hoverState, setHoverState] = useState(null);
+
+        useEffect(() => {
+          const move = (e) => setMousePos({ x: e.clientX, y: e.clientY });
+          const checkHover = (e) => {
+            if (e.target.closest(".hover-view")) setHoverState("view");
+            else if (e.target.closest(".hover-drag")) setHoverState("drag");
+            else setHoverState(null);
+          };
+          window.addEventListener("mousemove", move);
+          window.addEventListener("mouseover", checkHover);
+          return () => {
+            window.removeEventListener("mousemove", move);
+            window.removeEventListener("mouseover", checkHover);
+          };
+        }, []);
+
+        return (
+          <motion.div
+            className="fixed top-0 left-0 z-[10000] pointer-events-none mix-blend-difference hidden md:flex items-center justify-center"
+            animate={{
+              x: mousePos.x - (hoverState ? 40 : 6),
+              y: mousePos.y - (hoverState ? 40 : 6),
+              width: hoverState ? 80 : 12,
+              height: hoverState ? 80 : 12,
+              backgroundColor: hoverState ? "#fff" : "#FF002E",
+            }}
+            transition={{ type: "spring", stiffness: 150, damping: 15 }}
+            style={{ borderRadius: "50%" }}
+          >
+            {hoverState === "view" && (
+              <span className="text-black font-impact text-xs tracking-widest">
+                OPEN
+              </span>
+            )}
+            {hoverState === "drag" && (
+              <span className="text-black font-impact text-xs tracking-widest">
+                DRAG
+              </span>
+            )}
+          </motion.div>
+        );
+      };
+
+      const Navbar = () => (
+        <nav className="fixed top-0 w-full z-40 px-8 py-6 flex justify-between items-center mix-blend-difference">
+          <div className="flex flex-col leading-none">
+            <span className="font-impact text-2xl text-white tracking-tighter">
+              AJ'S
+            </span>
+            <span className="font-tech text-[10px] text-signal uppercase tracking-[0.3em]">
+              Auto // Atelier
+            </span>
+          </div>
+          <button className="hover-view border border-white/20 px-6 py-2 rounded-full font-tech text-xs uppercase tracking-widest text-white hover:bg-white hover:text-black transition-all duration-300">
+            Book Session
+          </button>
+        </nav>
+      );
+
+      const Hero = () => {
+        const { scrollY } = useScroll();
+        // Parallax effect on image
+        const y = useTransform(scrollY, [0, 1000], [0, 300]);
+        const opacity = useTransform(scrollY, [0, 500], [1, 0]);
+
+        return (
+          <header className="relative h-screen w-full overflow-hidden flex items-center justify-center">
+            {/* Background */}
+            <div className="absolute inset-0 z-0">
+              <motion.div
+                style={{ y, opacity }}
+                className="relative w-full h-full"
+              >
+                <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/20 to-void z-10"></div>
+                <div className="absolute inset-0 bg-gradient-to-r from-black/50 to-transparent z-10"></div>
+                <img src={HERO_IMG} className="w-full h-full object-cover" />
+              </motion.div>
+            </div>
+
+            {/* Content */}
+            <div className="relative z-20 text-center w-full px-4">
+              <motion.div
+                initial={{ y: 100, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                transition={{ duration: 1, delay: 0.5 }}
+              >
+                <h2 className="font-tech text-signal text-sm md:text-base uppercase tracking-[0.6em] mb-4 animate-pulse">
+                  System Status: Operational
+                </h2>
+                <h1 className="text-[15vw] md:text-[14vw] font-impact text-white leading-[0.85] tracking-tight mix-blend-overlay drop-shadow-2xl">
+                  ABSOLUTE
+                  <br />
+                  <span className="text-transparent stroke-text">
+                    DOMINANCE
+                  </span>
+                </h1>
+              </motion.div>
+            </div>
+
+            {/* Scroll Indicator */}
+            <motion.div
+              className="absolute bottom-10 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 mix-blend-difference"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 1.5 }}
+            >
+              <span className="font-tech text-[10px] uppercase tracking-widest text-white">
+                Initialize
+              </span>
+              <div className="w-[1px] h-12 bg-signal"></div>
+            </motion.div>
+          </header>
+        );
+      };
+
+      const Manifesto = () => {
+        // Kinetic Text Effect
+        const { scrollYProgress } = useScroll();
+        const x = useTransform(scrollYProgress, [0, 1], [0, -1000]);
+
+        return (
+          <section className="py-32 bg-void relative overflow-hidden">
+            <div className="container mx-auto px-6 md:px-12 relative z-10">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-12 items-start">
+                <div className="md:col-span-4">
+                  <span className="block w-4 h-4 bg-signal mb-6"></span>
+                  <h3 className="font-tech text-2xl text-white uppercase tracking-widest">
+                    We do not clean.
+                    <br />
+                    We <span className="text-signal">correct.</span>
+                  </h3>
+                </div>
+                <div className="md:col-span-8">
+                  <p className="text-4xl md:text-6xl font-body font-light text-gray-300 leading-[1.1]">
+                    Most shops hide imperfections with wax. We surgically remove
+                    them. Using
+                    <span className="text-white font-bold hover:text-signal transition-colors cursor-default">
+                      {" "}
+                      precision physics
+                    </span>{" "}
+                    and
+                    <span className="text-white font-bold hover:text-signal transition-colors cursor-default">
+                      {" "}
+                      proprietary chemistry
+                    </span>
+                    , AJ's restores the structural integrity of your vehicle's
+                    aesthetic.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Background Moving Typography */}
+            <div className="absolute top-1/2 left-0 w-full -translate-y-1/2 z-0 opacity-[0.03] pointer-events-none">
+              <motion.div
+                style={{ x }}
+                className="whitespace-nowrap font-impact text-[20vw] text-white leading-none"
+              >
+                PRECISION /// ENGINEERING /// SPEED /// GLOSS ///
+              </motion.div>
+            </div>
+          </section>
+        );
+      };
+
+      const ProcessGrid = () => {
+        const steps = [
+          {
+            num: "01",
+            title: "Decontamination",
+            desc: "Chemical iron dissolution & clay bar extraction.",
+          },
+          {
+            num: "02",
+            title: "Correction",
+            desc: "Multi-stage machine polishing leveling clear coat.",
+          },
+          {
+            num: "03",
+            title: "Preservation",
+            desc: "Application of SiO2 ceramic or self-healing PPF.",
+          },
+          {
+            num: "04",
+            title: "Curing",
+            desc: "Infrared lamp curing for maximum molecular hardness.",
+          },
+        ];
+
+        return (
+          <section className="py-20 bg-graphite border-t border-white/5">
+            <div className="container mx-auto px-6 md:px-12">
+              <h3 className="font-tech text-gray-500 text-sm uppercase tracking-widest mb-12">
+                The Protocol
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-px bg-white/10 border border-white/10">
+                {steps.map((step, i) => (
+                  <motion.div
+                    key={i}
+                    initial={{ opacity: 0, y: 20 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.1 }}
+                    className="bg-void p-8 h-64 flex flex-col justify-between hover:bg-white/5 transition-colors duration-500 group"
+                  >
+                    <div className="flex justify-between items-start">
+                      <span className="font-tech text-signal text-xl">
+                        {step.num}
+                      </span>
+                      <lucide-icon
+                        name="arrow-up-right"
+                        class="text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                      ></lucide-icon>
+                    </div>
+                    <div>
+                      <h4 className="font-impact text-2xl text-white mb-2 tracking-wide">
+                        {step.title}
+                      </h4>
+                      <p className="font-body text-xs text-gray-500 leading-relaxed">
+                        {step.desc}
+                      </p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      };
+
+      const Gallery = () => {
+        const targetRef = useRef(null);
+        const { scrollYProgress } = useScroll({ target: targetRef });
+        const x = useTransform(scrollYProgress, [0, 1], ["0%", "-50%"]);
+
+        const cars = [
+          {
+            img: "https://images.unsplash.com/photo-1617788138017-80ad40651399?q=80&w=2070&auto=format&fit=crop",
+            title: "McLaren 720s",
+          },
+          {
+            img: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2846&auto=format&fit=crop",
+            title: "Porsche GT3",
+          },
+          {
+            img: "https://images.unsplash.com/photo-1503376763036-066120622c74?q=80&w=2070&auto=format&fit=crop",
+            title: "Audi R8",
+          },
+          {
+            img: "https://images.unsplash.com/photo-1619551734325-81aaf323686c?q=80&w=2846&auto=format&fit=crop",
+            title: "Ferrari 488",
+          },
+        ];
+
+        return (
+          <section ref={targetRef} className="h-[300vh] bg-void relative">
+            <div className="sticky top-0 flex h-screen items-center overflow-hidden">
+              <div className="absolute top-10 left-10 z-20">
+                <h2 className="font-impact text-6xl md:text-8xl text-white mix-blend-difference">
+                  EVIDENCE
+                </h2>
+              </div>
+
+              <motion.div style={{ x }} className="flex gap-10 pl-[10vw]">
+                {cars.map((car, i) => (
+                  <div
+                    key={i}
+                    className="relative h-[60vh] w-[80vw] md:w-[40vw] flex-shrink-0 bg-graphite hover-view grayscale hover:grayscale-0 transition-all duration-700 group overflow-hidden"
+                  >
+                    <div className="absolute inset-0 z-10 bg-gradient-to-t from-black via-transparent to-transparent opacity-60"></div>
+                    <img
+                      src={car.img}
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-1000"
+                    />
+                    <div className="absolute bottom-8 left-8 z-20">
+                      <span className="font-tech text-signal text-xs uppercase tracking-widest mb-2 block">
+                        Case Study 0{i + 1}
+                      </span>
+                      <h3 className="font-impact text-4xl text-white">
+                        {car.title}
+                      </h3>
+                    </div>
+                  </div>
+                ))}
+              </motion.div>
+            </div>
+          </section>
+        );
+      };
+
+      const Services = () => {
+        const services = [
+          { title: "Paint Correction", price: "$1,200+" },
+          { title: "Ceramic Coating", price: "$1,500+" },
+          { title: "Interior Detail", price: "$600+" },
+          { title: "PPF Installation", price: "$2,500+" },
+        ];
+
+        return (
+          <section className="bg-white py-32 px-6 md:px-12">
+            <div className="container mx-auto">
+              <div className="flex justify-between items-end mb-20">
+                <h2 className="font-impact text-6xl text-black uppercase">
+                  Menu
+                </h2>
+                <button className="border border-black px-8 py-3 rounded-full font-tech text-xs uppercase tracking-widest hover:bg-black hover:text-white transition-colors">
+                  Download PDF
+                </button>
+              </div>
+
+              <div className="flex flex-col">
+                {services.map((s, i) => (
+                  <div
+                    key={i}
+                    className="group border-b border-black/10 py-10 flex justify-between items-center hover-view hover:bg-gray-100 transition-colors px-4 -mx-4"
+                  >
+                    <h3 className="font-impact text-4xl md:text-6xl text-gray-400 group-hover:text-black group-hover:translate-x-4 transition-all duration-300">
+                      {s.title}
+                    </h3>
+                    <span className="font-tech text-black font-bold text-xl">
+                      {s.price}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      };
+
+      const Footer = () => (
+        <footer className="bg-signal py-40 px-6 md:px-12 relative overflow-hidden">
+          <div className="container mx-auto relative z-20 flex flex-col items-center text-center">
+            <h3 className="font-tech text-black font-bold uppercase tracking-widest mb-6">
+              Ready for the upgrade?
+            </h3>
+            <a
+              href="#"
+              className="font-impact text-7xl md:text-9xl text-white hover:text-black transition-colors duration-300 leading-none hover-view"
+            >
+              BOOK NOW
+            </a>
+
+            <div className="mt-32 grid grid-cols-1 md:grid-cols-3 gap-10 w-full border-t border-black/20 pt-10 text-black">
+              <div className="text-left">
+                <h4 className="font-tech font-bold uppercase mb-2">Studio</h4>
+                <p className="font-body text-sm">1055 Industrial Ave, NYC</p>
+              </div>
+              <div className="md:text-center">
+                <h4 className="font-tech font-bold uppercase mb-2">Contact</h4>
+                <p className="font-body text-sm">concierge@ajs.com</p>
+              </div>
+              <div className="md:text-right">
+                <h4 className="font-tech font-bold uppercase mb-2">Social</h4>
+                <p className="font-body text-sm">Instagram / YouTube</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Decorative Big Text */}
+          <div className="absolute bottom-0 left-0 w-full leading-none pointer-events-none opacity-20">
+            <span className="font-impact text-[25vw] text-black">AJ'S</span>
+          </div>
+        </footer>
+      );
+
+      const App = () => {
+        const [loading, setLoading] = useState(true);
+
+        useEffect(() => {
+          // Init Smooth Scroll
+          const lenis = new Lenis({
+            duration: 1.2,
+            easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+            smooth: true,
+          });
+          function raf(time) {
+            lenis.raf(time);
+            requestAnimationFrame(raf);
+          }
+          requestAnimationFrame(raf);
+
+          // Init Icons
+          lucide.createIcons();
+
+          // Fake Loader
+          setTimeout(() => setLoading(false), 2000);
+        }, []);
+
+        return (
+          <>
+            <div className="noise-overlay"></div>
+            <CustomCursor />
+
+            <AnimatePresence mode="wait">
+              {loading ? (
+                <motion.div
+                  key="loader"
+                  className="fixed inset-0 bg-signal z-[9999] flex items-center justify-center"
+                  exit={{
+                    y: "-100%",
+                    transition: { duration: 0.8, ease: [0.76, 0, 0.24, 1] },
+                  }}
+                >
+                  <span className="font-impact text-white text-6xl md:text-9xl animate-pulse">
+                    AJ'S
+                  </span>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="content"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                >
+                  <Navbar />
+                  <Hero />
+                  <Manifesto />
+                  <Gallery />
+                  <ProcessGrid />
+                  <Services />
+                  <Footer />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
+        );
+      };
+
+      const root = ReactDOM.createRoot(document.getElementById("root"));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
